@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视频素材提取助手 · B站 / 抖音 -&gt; AI 总结工作台</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="app-header">
+      <div class="header-main">
+        <h1>视频素材提取助手</h1>
+        <p class="subtitle">B站 / 抖音长视频下载、字幕抽取与 AI 总结 Markdown 生成工作台</p>
+      </div>
+      <div class="header-right">
+        <div class="env-pills" id="envPills">
+          <span class="pill pill-muted">加载环境状态中...</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-small btn-ghost" id="toggleSettingsBtn">保存目录设置</button>
+          <button type="button" class="btn btn-small btn-secondary" id="openRootDirBtn">打开本地下载总目录</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="card settings-card hidden" id="settingsCard">
+      <div class="settings-row">
+        <label class="field-label" for="customDownloadsInput">自定义本地保存目录（可指向 Obsidian 笔记库或任意磁盘目录）</label>
+        <div class="settings-input-row">
+          <input type="text" id="customDownloadsInput" placeholder="留空则使用默认项目 downloads/ 目录" />
+          <button type="button" class="btn btn-small btn-primary" id="saveSettingsBtn">保存目录</button>
+          <button type="button" class="btn btn-small btn-ghost" id="resetSettingsBtn">恢复默认</button>
+        </div>
+        <div class="task-submeta" id="settingsHint"></div>
+      </div>
+    </section>
+
+    <section class="card input-card">
+      <div class="automation-bar" id="automationBar">
+        <div class="automation-left">
+          <label class="checkbox-label switch-label">
+            <input type="checkbox" id="clipboardToggle" />
+            <span><strong>剪贴板自动监听</strong>（在抖音/B站复制分享链接后，自动后台分类下载）</span>
+          </label>
+          <span class="badge" id="clipboardBadge">未开启</span>
+        </div>
+        <div class="automation-right">
+          <label class="checkbox-label">
+            <input type="checkbox" id="autoDownloadOnPaste" checked />
+            <span>粘贴到输入框后自动开始下载</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="autoOpenFolder" />
+            <span>下载完成后自动打开文件夹</span>
+          </label>
+        </div>
+      </div>
+
+      <label class="field-label" for="urlInput">粘贴视频链接或分享口令（支持多条批量粘贴，自动按 平台/作者/视频标题 归档）</label>
+      <textarea
+        id="urlInput"
+        rows="4"
+        placeholder="示例：&#10;https://www.bilibili.com/video/BV1xx411c7mD&#10;或直接粘贴抖音/B站 App 分享出来的整段文字口令，工具会自动识别并清洗链接..."
+      ></textarea>
+
+      <div class="controls-grid">
+        <div class="control-group">
+          <label for="modeSelect">下载模式</label>
+          <select id="modeSelect">
+            <option value="video">下载视频 MP4</option>
+            <option value="audio">仅下载音频 MP3（适合传给 AI）</option>
+            <option value="subtitle_only">仅提取字幕与文稿（极速）</option>
+          </select>
+        </div>
+
+        <div class="control-group" id="qualityGroup">
+          <label for="qualitySelect">视频画质</label>
+          <select id="qualitySelect">
+            <option value="best">最佳画质</option>
+            <option value="1080">1080P 高清</option>
+            <option value="720">720P 标清</option>
+            <option value="480">480P 流畅</option>
+          </select>
+        </div>
+
+        <div class="checkbox-stack">
+          <label class="checkbox-label">
+            <input type="checkbox" id="includeSubtitles" checked />
+            <span>同时抓取字幕并生成 AI 友好 Markdown</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="downloadPlaylist" />
+            <span>下载整个合集 / 多P分集</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <div class="primary-actions">
+          <button type="button" class="btn btn-secondary" id="parseBtn">先解析预览</button>
+          <button type="button" class="btn btn-primary" id="downloadBtn">立即开始下载</button>
+        </div>
+        <button type="button" class="btn btn-ghost" id="toggleCookieBtn">
+          Cookie 登录态设置（用于 B站高画质/自带字幕、抖音视频） ▾
+        </button>
+      </div>
+
+      <div class="inline-alert hidden" id="formAlert"></div>
+
+      <div class="cookie-panel hidden" id="cookiePanel">
+        <div class="browser-cookie-bar">
+          <div class="browser-cookie-desc">
+            <strong>抖音视频已支持内置浏览器直连提取（无需提前手动导出 Cookie）</strong>
+            <span>粘贴抖音链接后直接点击“立即开始下载”即可。如需抓取 B 站高画质 / AI 字幕或提前登录，可点右侧按钮在可见浏览器窗口中登录保存。</span>
+          </div>
+          <div class="browser-cookie-btns">
+            <button type="button" class="btn btn-small btn-primary" id="openDouyinBrowserBtn">打开浏览器获取抖音 Cookie</button>
+            <button type="button" class="btn btn-small btn-secondary" id="openBiliBrowserBtn">打开浏览器获取 B站 Cookie</button>
+          </div>
+        </div>
+
+        <div class="browser-capture-banner hidden" id="browserCaptureBanner">
+          <span id="browserCaptureStatus">浏览器窗口已打开，请在窗口中完成操作...</span>
+          <div class="browser-capture-actions">
+            <button type="button" class="btn btn-small btn-primary" id="saveBrowserCookieBtn">我已完成，保存 Cookie</button>
+            <button type="button" class="btn btn-small btn-ghost" id="cancelBrowserCookieBtn">取消</button>
+          </div>
+        </div>
+
+        <div class="cookie-modes">
+          <label class="radio-label">
+            <input type="radio" name="cookieMode" value="none" checked />
+            <span>不使用 Cookie（公开视频可用）</span>
+          </label>
+          <label class="radio-label">
+            <input type="radio" name="cookieMode" value="browser" />
+            <span>从浏览器直接读取</span>
+          </label>
+          <select id="cookieBrowser" class="inline-select" disabled>
+            <option value="edge">Microsoft Edge</option>
+            <option value="chrome">Google Chrome</option>
+            <option value="firefox">Firefox</option>
+          </select>
+          <label class="radio-label">
+            <input type="radio" name="cookieMode" value="file" />
+            <span>使用本地 cookies.txt</span>
+          </label>
+        </div>
+
+        <div class="cookie-file-box">
+          <div class="cookie-status-row">
+            <span id="cookieFileStatus" class="cookie-status-text">尚未保存本地 cookies.txt</span>
+            <div class="cookie-file-actions">
+              <label class="btn btn-small btn-secondary upload-label">
+                选择 cookies.txt 文件
+                <input type="file" id="cookieFileInput" accept=".txt" hidden />
+              </label>
+              <button type="button" class="btn btn-small btn-danger-outline" id="clearCookieBtn">清除本地 Cookie</button>
+            </div>
+          </div>
+          <textarea
+            id="cookieTextInput"
+            rows="3"
+            placeholder="也可直接粘贴 Netscape 格式的 cookies.txt 内容，然后点击下方“保存 Cookie 文本”..."
+          ></textarea>
+          <div class="cookie-footer-row">
+            <p class="cookie-tip">
+              提示：Windows 下若浏览器处于打开状态，直接读取可能报数据库占用/DPAPI错误。推荐在浏览器安装
+              <strong>Get cookies.txt LOCALLY</strong> 扩展，登录 B 站或抖音网页版后导出 <code>cookies.txt</code> 上传至此。
+            </p>
+            <button type="button" class="btn btn-small btn-primary" id="saveCookieTextBtn">保存 Cookie 文本</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card preview-card hidden" id="previewCard">
+      <div class="preview-header">
+        <h2>解析预览</h2>
+        <button type="button" class="btn btn-small btn-ghost" id="closePreviewBtn">收起</button>
+      </div>
+      <div class="preview-body" id="previewBody"></div>
+    </section>
+
+    <section class="card tasks-card">
+      <div class="tasks-header">
+        <div>
+          <h2>任务队列与历史记录</h2>
+          <span class="tasks-count" id="tasksCount">共 0 条记录</span>
+        </div>
+        <div class="prompt-controls">
+          <label class="checkbox-label prompt-toggle">
+            <input type="checkbox" id="includePromptToggle" checked />
+            <span>一键复制给 AI 时附带提示词</span>
+          </label>
+          <select id="promptTemplateSelect" class="inline-select">
+            <option value="deep_review">深度复盘与建议</option>
+            <option value="study_notes">结构化学习笔记</option>
+            <option value="critical">批判思考与盲区识别</option>
+            <option value="quick_brief">3 分钟速览提纲</option>
+            <option value="custom">自定义提示词</option>
+          </select>
+        </div>
+      </div>
+      <div class="custom-prompt-box hidden" id="customPromptBox">
+        <textarea id="customPromptInput" rows="2" placeholder="输入你常用的 AI 提问前缀，将自动保存在本地..."></textarea>
+      </div>
+
+      <div id="taskList" class="task-list">
+        <div class="empty-state">暂无任务。请在上方粘贴 B 站或抖音链接开始提取。</div>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      仅供个人学习、资料整理与 AI 辅助笔记使用，请尊重视频原创作者版权与平台规范。
+    </footer>
+  </div>
+
+  <div class="modal-backdrop hidden" id="mdModal">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="mdModalTitle">
+      <div class="modal-header">
+        <h3 id="mdModalTitle">AI 文稿预览</h3>
+        <button type="button" class="btn btn-small btn-ghost" id="closeModalBtn">关闭</button>
+      </div>
+      <div class="modal-body">
+        <pre id="mdModalContent" class="md-preview"></pre>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="modalCopyRawBtn">仅复制正文</button>
+        <button type="button" class="btn btn-primary" id="modalCopyWithPromptBtn">附带 AI 提示词复制</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

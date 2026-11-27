@@ -1,0 +1,25 @@
+# Sensitive local state, cookies, and downloaded media (NEVER commit)
+data/
+downloads/
+cookies.txt
+*.log
+
+# Virtual environments & Python caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Build & packaging outputs
+dist/
+build/
+*.spec
+
+# OS / desktop artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.lnk
